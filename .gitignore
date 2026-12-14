@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+
+# Data & generated artifacts
+data/raw/*
+data/processed/*
+exports/*
+*.duckdb
+*.duckdb.wal
+*.ttl.gz
+
+# Keep sample directory structure if needed
+!.gitkeep
