@@ -18,7 +18,13 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from credit_exposure.config import DEFAULT_DB_PATH, DEFAULT_GRAPH_PATH, EXPORTS_DIR  # noqa: E402
+from credit_exposure.config import (  # noqa: E402
+    DEFAULT_DB_PATH,
+    DEFAULT_GRAPH_PATH,
+    EXPORTS_DIR,
+    PipelineConfig,
+    RAW_DATA_DIR,
+)
 from credit_exposure.pipeline import run_pipeline  # noqa: E402
 from credit_exposure.sparql_rollups import extract_corporate_tree_sparql  # noqa: E402
 
@@ -79,7 +85,15 @@ def main() -> None:
 
     with st.sidebar:
         st.header("Pipeline Controls")
-        if st.button("Re-run Pipeline (Fresh Seed)", width="stretch"):
+        if st.button("Auto-Sync Live GLEIF + SBA Data", width="stretch"):
+            with st.spinner("Syncing latest GLEIF Golden Copy + SBA FOIA & rebuilding KG..."):
+                cfg = PipelineConfig(use_live_wikidata=True)
+                run_pipeline(config=cfg, sync_real=True, country_filter="US")
+            st.cache_data.clear()
+            st.cache_resource.clear()
+            st.rerun()
+
+        if st.button("Re-run Synthetic Demo", width="stretch"):
             with st.spinner("Rebuilding DuckDB + FIBO Knowledge Graph + pySHACL..."):
                 run_pipeline(regenerate=True)
             st.cache_data.clear()
@@ -92,6 +106,12 @@ def main() -> None:
         entities_df: pd.DataFrame = data["entities"]
         shacl_df: pd.DataFrame = data["shacl"]
         metrics: dict = data["metrics"]
+
+        st.info(f"Active Source: **{metrics.get('data_source', 'synthetic').upper()}**")
+        manifest_path = RAW_DATA_DIR / "real" / "sync_manifest.json"
+        if manifest_path.exists():
+            m = json.loads(manifest_path.read_text(encoding="utf-8"))
+            st.caption(f"Last GLEIF Sync: {m.get('gleif_publish_date', 'N/A')}")
 
         sectors = ["All Sectors"] + sorted(rollups_df["naics_sector"].dropna().unique().tolist())
         selected_sector = st.selectbox("Filter NAICS Sector", sectors)

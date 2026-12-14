@@ -22,6 +22,7 @@ from credit_exposure.data_generator import (
     generate_corporate_and_loan_data,
     save_generated_datasets,
 )
+from credit_exposure.data_sync import sync_real_datasets
 from credit_exposure.duckdb_store import CreditDuckDBStore
 from credit_exposure.entity_resolution import CorporateEntityResolver
 from credit_exposure.knowledge_graph import build_corporate_credit_kg
@@ -118,6 +119,8 @@ def run_pipeline(
     regenerate: bool = False,
     save_ttl: bool = True,
     source: str = "synthetic",
+    sync_real: bool = False,
+    force_sync: bool = False,
     gleif_l1_paths: Optional[list[Path]] = None,
     gleif_l2_paths: Optional[list[Path]] = None,
     sba_paths: Optional[list[Path]] = None,
@@ -128,6 +131,13 @@ def run_pipeline(
 ) -> PipelineMetrics:
     """Execute ingestion, entity resolution, FIBO KG build, SHACL, SPARQL, and DuckDB export."""
     cfg = config or PipelineConfig()
+
+    if sync_real:
+        source = "real"
+        manifest = sync_real_datasets(raw_dir / "real", force=force_sync)
+        gleif_l1_paths = gleif_l1_paths or [Path(manifest.gleif_l1_csv)]
+        gleif_l2_paths = gleif_l2_paths if gleif_l2_paths is not None else [Path(manifest.gleif_l2_csv)]
+        sba_paths = sba_paths or [Path(p) for p in manifest.sba_files]
 
     if source == "real":
         discovered = discover_real_files(raw_dir)
@@ -264,6 +274,16 @@ def main() -> None:
         help="Force regeneration of synthetic GLEIF/SBA datasets.",
     )
     parser.add_argument(
+        "--sync-real",
+        action="store_true",
+        help="Automatically fetch/update latest GLEIF L1/L2 + SBA FOIA CSVs and run pipeline.",
+    )
+    parser.add_argument(
+        "--force-sync",
+        action="store_true",
+        help="Force re-download even if local sync_manifest.json matches upstream.",
+    )
+    parser.add_argument(
         "--live-wikidata",
         action="store_true",
         help="Query live Wikidata SPARQL endpoint for unresolved names.",
@@ -284,6 +304,8 @@ def main() -> None:
         config=cfg,
         regenerate=args.regenerate,
         source=args.source,
+        sync_real=args.sync_real,
+        force_sync=args.force_sync,
         gleif_l1_paths=args.gleif_l1,
         gleif_l2_paths=args.gleif_l2,
         sba_paths=args.sba_csv,

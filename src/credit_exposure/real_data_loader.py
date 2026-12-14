@@ -42,8 +42,16 @@ NAICS_2DIGIT_SECTORS = {
 
 
 def discover_real_files(raw_dir: Path) -> dict[str, list[Path]]:
-    """Auto-discover GLEIF L1, GLEIF L2, and SBA FOIA CSV files in raw_dir."""
-    all_csvs = sorted(raw_dir.glob("*.csv"))
+    """Auto-discover GLEIF L1, GLEIF L2, and SBA FOIA CSV files in raw_dir and raw_dir/real."""
+    search_dirs = [raw_dir]
+    real_subdir = raw_dir / "real"
+    if real_subdir.exists():
+        search_dirs.append(real_subdir)
+
+    all_csvs: list[Path] = []
+    for d in search_dirs:
+        all_csvs.extend(sorted(d.glob("*.csv")))
+
     gleif_l1: list[Path] = []
     gleif_l2: list[Path] = []
     sba_loans: list[Path] = []

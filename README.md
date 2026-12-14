@@ -41,17 +41,14 @@ pip install -e ".[dev]"
 python -m credit_exposure.pipeline --regenerate
 ```
 
-**Option B — Real Public Datasets (GLEIF Golden Copy + SBA 7(a)/504 FOIA + Live Wikidata):**
-1. Download the public CSVs:
-   - **GLEIF Golden Copy Level 1 & Level 2:** https://www.gleif.org/en/lei-data/gleif-golden-copy/download-the-golden-copy
-   - **SBA 7(a) & 504 FOIA Loan Data:** https://data.sba.gov/dataset/7-a-504-foia
-2. Drop the CSV files into `data/raw/` (e.g. `*lei*.csv`, `*rr*.csv`, `*foia*.csv`), then run:
+**Option B — Automated Sync of Real Public Datasets (GLEIF Golden Copy + SBA 7(a)/504 FOIA + Live Wikidata):**
+Pulls the latest official daily GLEIF Golden Copy L1/L2 zipped CSVs (`goldencopy.gleif.org`) and quarterly SBA 7(a)/504 FOIA CSVs (`data.sba.gov`), skipping re-downloads when `sync_manifest.json` matches upstream:
+```powershell
+python -m credit_exposure.pipeline --sync-real --country US --live-wikidata
+```
+Or click **Auto-Sync Live GLEIF + SBA Data** in the Streamlit sidebar. You can also drop manually downloaded CSVs into `data/raw/` and run with `--source real`:
 ```powershell
 python -m credit_exposure.pipeline --source real --country US --live-wikidata
-```
-Or specify explicit file paths and row caps for faster iteration:
-```powershell
-python -m credit_exposure.pipeline --source real --gleif-l1 data/raw/lei.csv --gleif-l2 data/raw/rr.csv --sba-csv data/raw/foia-7a.csv --max-loans 250000 --live-wikidata
 ```
 > **Note on real SBA + GLEIF overlap:** Public SBA 7(a)/504 records represent small businesses, many of which do not carry a global LEI. Match rates on raw SBA files reflect true corporate/LEI-registered overlap, whereas the synthetic mode benchmarks multi-tier corporate subsidiary resolution (`~65% -> ~97%`). Public SBA FOIA files also lack bank-internal PD ratings, so `real_data_loader.py` calibrates proxy PDs from SBA `LoanStatus` and `ChargeOffDate`.
 
